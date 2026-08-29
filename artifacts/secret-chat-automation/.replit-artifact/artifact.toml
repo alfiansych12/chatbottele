@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Secret Chat Automation"
+description = "A private dashboard for securely connecting a Telegram account and automating anonymous chat responses with configurable stop and search rules."
+version = "1.0.0"
+id = "artifacts/secret-chat-automation"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 25432
+
+[services.development]
+run = "pnpm --filter @workspace/secret-chat-automation run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/secret-chat-automation", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/secret-chat-automation/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "25432"
+BASE_PATH = "/"

@@ -10,6 +10,10 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: telegram
+    description: Telegram account connection
+  - name: automation
+    description: Anonymous chat automation
 paths:
   /healthz:
     get:
@@ -24,6 +28,143 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /telegram/status:
+    get:
+      operationId: getTelegramStatus
+      tags: [telegram]
+      summary: Get Telegram connection status
+      responses:
+        "200":
+          description: Current Telegram account connection status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TelegramStatus"
+  /telegram/auth/request-code:
+    post:
+      operationId: requestTelegramCode
+      tags: [telegram]
+      summary: Request a Telegram login code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TelegramCodeRequest"
+      responses:
+        "200":
+          description: Login code request result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TelegramAuthResult"
+        "400":
+          description: Invalid phone number or Telegram request failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /telegram/auth/verify:
+    post:
+      operationId: verifyTelegramCode
+      tags: [telegram]
+      summary: Verify the Telegram login code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TelegramCodeVerification"
+      responses:
+        "200":
+          description: Verification result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TelegramAuthResult"
+        "400":
+          description: Invalid code or additional password required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /telegram/logout:
+    post:
+      operationId: logoutTelegram
+      tags: [telegram]
+      summary: Log out the connected Telegram account
+      responses:
+        "200":
+          description: Logout result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TelegramAuthResult"
+  /automation/status:
+    get:
+      operationId: getAutomationStatus
+      tags: [automation]
+      summary: Get automation status and current dialog
+      responses:
+        "200":
+          description: Automation state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AutomationStatus"
+  /automation/start:
+    post:
+      operationId: startAutomation
+      tags: [automation]
+      summary: Start the automated anonymous chat responder
+      responses:
+        "200":
+          description: Started automation state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AutomationStatus"
+        "400":
+          description: Telegram account is not connected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /automation/stop:
+    post:
+      operationId: stopAutomation
+      tags: [automation]
+      summary: Stop the automated anonymous chat responder
+      responses:
+        "200":
+          description: Stopped automation state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AutomationStatus"
+  /automation/activity:
+    get:
+      operationId: getAutomationActivity
+      tags: [automation]
+      summary: Get recent automation activity
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: Recent automation activity
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AutomationActivity"
 components:
   schemas:
     HealthStatus:
@@ -33,4 +174,119 @@ components:
           type: string
       required:
         - status
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+    TelegramStatus:
+      type: object
+      properties:
+        connected:
+          type: boolean
+        phoneNumber:
+          type: ["string", "null"]
+        displayName:
+          type: ["string", "null"]
+        username:
+          type: ["string", "null"]
+        pendingCode:
+          type: boolean
+        requiresPassword:
+          type: boolean
+      required:
+        - connected
+        - phoneNumber
+        - displayName
+        - username
+        - pendingCode
+        - requiresPassword
+    TelegramCodeRequest:
+      type: object
+      properties:
+        phoneNumber:
+          type: string
+          minLength: 5
+      required:
+        - phoneNumber
+    TelegramCodeVerification:
+      type: object
+      properties:
+        phoneNumber:
+          type: string
+          minLength: 5
+        code:
+          type: string
+          minLength: 3
+        password:
+          type: ["string", "null"]
+      required:
+        - phoneNumber
+        - code
+    TelegramAuthResult:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        requiresPassword:
+          type: boolean
+      required:
+        - success
+        - message
+        - requiresPassword
+    AutomationStatus:
+      type: object
+      properties:
+        running:
+          type: boolean
+        telegramConnected:
+          type: boolean
+        phase:
+          type: string
+          enum: [idle, searching, partner_found, waiting_for_reply, completed, error]
+        currentDialog:
+          type: ["string", "null"]
+        lastAction:
+          type: ["string", "null"]
+        lastActionAt:
+          type: ["string", "null"]
+        totalAutomated:
+          type: number
+          minimum: 0
+        successfulCompletions:
+          type: number
+          minimum: 0
+      required:
+        - running
+        - telegramConnected
+        - phase
+        - currentDialog
+        - lastAction
+        - lastActionAt
+        - totalAutomated
+        - successfulCompletions
+    AutomationActivity:
+      type: object
+      properties:
+        id:
+          type: string
+        action:
+          type: string
+        detail:
+          type: string
+        createdAt:
+          type: string
+        kind:
+          type: string
+          enum: [sent, received, system, success, error]
+      required:
+        - id
+        - action
+        - detail
+        - createdAt
+        - kind
 
