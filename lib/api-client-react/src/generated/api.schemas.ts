@@ -92,6 +92,54 @@ export interface AutomationActivity {
   kind: AutomationActivityKind;
 }
 
+export interface AutomationFlowStage {
+  /** @minimum 1 */
+  position: number;
+  /** @minLength 1 */
+  message: string;
+  waitForResponse: boolean;
+  /**
+     * @minimum 1
+     * @maximum 3600
+     */
+  timeoutSeconds: number;
+}
+
+export interface AutomationFlowStageInput {
+  /** @minLength 1 */
+  message: string;
+  waitForResponse: boolean;
+  /**
+     * @minimum 1
+     * @maximum 3600
+     */
+  timeoutSeconds: number;
+}
+
+export interface AutomationFlow {
+  id: number;
+  name: string;
+  /**
+     * @minItems 1
+     * @maxItems 20
+     */
+  stages: AutomationFlowStage[];
+  updatedAt: string;
+}
+
+export interface AutomationFlowInput {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  name: string;
+  /**
+     * @minItems 1
+     * @maxItems 20
+     */
+  stages: AutomationFlowStageInput[];
+}
+
 export type GetAutomationActivityParams = {
 /**
  * @minimum 1

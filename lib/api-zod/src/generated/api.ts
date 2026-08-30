@@ -165,3 +165,69 @@ export const GetAutomationActivityResponseItem = zod.object({
 export const GetAutomationActivityResponse = zod.array(GetAutomationActivityResponseItem)
 
 
+/**
+ * @summary Get the saved custom automation flow
+ */
+
+
+export const getAutomationFlowResponseStagesItemTimeoutSecondsMax = 3600;
+
+export const getAutomationFlowResponseStagesMax = 20;
+
+
+
+export const GetAutomationFlowResponse = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "stages": zod.array(zod.object({
+  "position": zod.number().min(1),
+  "message": zod.string().min(1),
+  "waitForResponse": zod.boolean(),
+  "timeoutSeconds": zod.number().min(1).max(getAutomationFlowResponseStagesItemTimeoutSecondsMax)
+})).min(1).max(getAutomationFlowResponseStagesMax),
+  "updatedAt": zod.string()
+})
+
+
+/**
+ * @summary Save a custom automation flow
+ */
+export const saveAutomationFlowBodyNameMax = 80;
+
+
+export const saveAutomationFlowBodyStagesItemTimeoutSecondsMax = 3600;
+
+export const saveAutomationFlowBodyStagesMax = 20;
+
+
+
+export const SaveAutomationFlowBody = zod.object({
+  "name": zod.string().min(1).max(saveAutomationFlowBodyNameMax),
+  "stages": zod.array(zod.object({
+  "message": zod.string().min(1),
+  "waitForResponse": zod.boolean(),
+  "timeoutSeconds": zod.number().min(1).max(saveAutomationFlowBodyStagesItemTimeoutSecondsMax)
+})).min(1).max(saveAutomationFlowBodyStagesMax)
+})
+
+
+
+export const saveAutomationFlowResponseStagesItemTimeoutSecondsMax = 3600;
+
+export const saveAutomationFlowResponseStagesMax = 20;
+
+
+
+export const SaveAutomationFlowResponse = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "stages": zod.array(zod.object({
+  "position": zod.number().min(1),
+  "message": zod.string().min(1),
+  "waitForResponse": zod.boolean(),
+  "timeoutSeconds": zod.number().min(1).max(saveAutomationFlowResponseStagesItemTimeoutSecondsMax)
+})).min(1).max(saveAutomationFlowResponseStagesMax),
+  "updatedAt": zod.string()
+})
+
+

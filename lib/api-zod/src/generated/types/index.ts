@@ -8,6 +8,10 @@
 
 export * from './automationActivity';
 export * from './automationActivityKind';
+export * from './automationFlow';
+export * from './automationFlowInput';
+export * from './automationFlowStage';
+export * from './automationFlowStageInput';
 export * from './automationStatus';
 export * from './automationStatusPhase';
 export * from './errorResponse';

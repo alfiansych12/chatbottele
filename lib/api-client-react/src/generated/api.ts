@@ -21,6 +21,8 @@ import type {
 
 import type {
   AutomationActivity,
+  AutomationFlow,
+  AutomationFlowInput,
   AutomationStatus,
   ErrorResponse,
   GetAutomationActivityParams,
@@ -728,4 +730,152 @@ export function useGetAutomationActivity<TData = Awaited<ReturnType<typeof getAu
 
 
 
+
+export const getGetAutomationFlowUrl = () => {
+
+
+
+
+  return `/api/automation/flow`
+}
+
+/**
+ * @summary Get the saved custom automation flow
+ */
+export const getAutomationFlow = async ( options?: Parameters<typeof customFetch>[1]): Promise<AutomationFlow> => {
+
+  return customFetch<AutomationFlow>(getGetAutomationFlowUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAutomationFlowQueryKey = () => {
+    return [
+    `/api/automation/flow`
+    ] as const;
+    }
+
+
+export const getGetAutomationFlowQueryOptions = <TData = Awaited<ReturnType<typeof getAutomationFlow>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAutomationFlow>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAutomationFlowQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAutomationFlow>>> = ({ signal }) => getAutomationFlow({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAutomationFlow>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAutomationFlowQueryResult = NonNullable<Awaited<ReturnType<typeof getAutomationFlow>>>
+export type GetAutomationFlowQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get the saved custom automation flow
+ */
+
+export function useGetAutomationFlow<TData = Awaited<ReturnType<typeof getAutomationFlow>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAutomationFlow>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAutomationFlowQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSaveAutomationFlowUrl = () => {
+
+
+
+
+  return `/api/automation/flow`
+}
+
+/**
+ * @summary Save a custom automation flow
+ */
+export const saveAutomationFlow = async (automationFlowInput: AutomationFlowInput, options?: Parameters<typeof customFetch>[1]): Promise<AutomationFlow> => {
+
+  return customFetch<AutomationFlow>(getSaveAutomationFlowUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(automationFlowInput)
+  }
+);}
+
+
+
+
+
+export const getSaveAutomationFlowMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveAutomationFlow>>, TError,{data: BodyType<AutomationFlowInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveAutomationFlow>>, TError,{data: BodyType<AutomationFlowInput>}, TContext> => {
+
+const mutationKey = ['saveAutomationFlow'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveAutomationFlow>>, {data: BodyType<AutomationFlowInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveAutomationFlow(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveAutomationFlowMutationResult = NonNullable<Awaited<ReturnType<typeof saveAutomationFlow>>>
+    export type SaveAutomationFlowMutationBody = BodyType<AutomationFlowInput>
+    export type SaveAutomationFlowMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Save a custom automation flow
+ */
+export const useSaveAutomationFlow = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveAutomationFlow>>, TError,{data: BodyType<AutomationFlowInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof saveAutomationFlow>>,
+        TError,
+        {data: BodyType<AutomationFlowInput>},
+        TContext
+      > => {
+      return useMutation(getSaveAutomationFlowMutationOptions(options));
+    }
 

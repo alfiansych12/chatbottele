@@ -165,6 +165,41 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/AutomationActivity"
+  /automation/flow:
+    get:
+      operationId: getAutomationFlow
+      tags: [automation]
+      summary: Get the saved custom automation flow
+      responses:
+        "200":
+          description: Saved custom automation flow
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AutomationFlow"
+    put:
+      operationId: saveAutomationFlow
+      tags: [automation]
+      summary: Save a custom automation flow
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AutomationFlowInput"
+      responses:
+        "200":
+          description: Saved custom automation flow
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AutomationFlow"
+        "400":
+          description: Invalid flow
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   schemas:
     HealthStatus:
@@ -289,4 +324,76 @@ components:
         - detail
         - createdAt
         - kind
+    AutomationFlowStage:
+      type: object
+      properties:
+        position:
+          type: number
+          minimum: 1
+        message:
+          type: string
+          minLength: 1
+        waitForResponse:
+          type: boolean
+        timeoutSeconds:
+          type: number
+          minimum: 1
+          maximum: 3600
+      required:
+        - position
+        - message
+        - waitForResponse
+        - timeoutSeconds
+    AutomationFlowStageInput:
+      type: object
+      properties:
+        message:
+          type: string
+          minLength: 1
+        waitForResponse:
+          type: boolean
+        timeoutSeconds:
+          type: number
+          minimum: 1
+          maximum: 3600
+      required:
+        - message
+        - waitForResponse
+        - timeoutSeconds
+    AutomationFlow:
+      type: object
+      properties:
+        id:
+          type: number
+        name:
+          type: string
+        stages:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/AutomationFlowStage"
+        updatedAt:
+          type: string
+      required:
+        - id
+        - name
+        - stages
+        - updatedAt
+    AutomationFlowInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        stages:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/AutomationFlowStageInput"
+      required:
+        - name
+        - stages
 

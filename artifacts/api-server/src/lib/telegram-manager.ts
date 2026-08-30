@@ -1,10 +1,12 @@
 import crypto from "node:crypto";
-import { desc, eq } from "drizzle-orm";
+import { asc, desc, eq } from "drizzle-orm";
 import { Api, TelegramClient } from "telegram";
 import { NewMessage, type NewMessageEvent } from "telegram/events";
 import { StringSession } from "telegram/sessions";
 import {
   automationEvents,
+  automationFlowStages,
+  automationFlows,
   db,
   telegramAccounts,
 } from "@workspace/db";
@@ -54,6 +56,10 @@ let client: TelegramClient | null = null;
 let pendingLogin: PendingLogin | null = null;
 let targetChatId: string | null = null;
 let messageHandlerAttached = false;
+let activeFlowStages: AutomationFlowStage[] = [];
+let flowStageIndex = -1;
+let waitingForFlowResponse = false;
+let flowStageTimer: NodeJS.Timeout | null = null;
 let state: AutomationState = {
   running: false,
   telegramConnected: false,
@@ -63,6 +69,13 @@ let state: AutomationState = {
   lastActionAt: null,
   totalAutomated: 0,
   successfulCompletions: 0,
+};
+
+type AutomationFlowStage = {
+  position: number;
+  message: string;
+  waitForResponse: boolean;
+  timeoutSeconds: number;
 };
 
 function assertTelegramConfig(): void {
@@ -112,6 +125,129 @@ function displayName(me: Api.User): string {
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "Telegram request failed.";
+}
+
+function clearFlowStageTimer(): void {
+  if (flowStageTimer) {
+    clearTimeout(flowStageTimer);
+    flowStageTimer = null;
+  }
+}
+
+async function readSavedFlow(): Promise<{
+  id: number;
+  name: string;
+  stages: AutomationFlowStage[];
+  updatedAt: string;
+}> {
+  let [flow] = await db
+    .select()
+    .from(automationFlows)
+    .where(eq(automationFlows.id, 1))
+    .limit(1);
+
+  if (!flow) {
+    [flow] = await db
+      .insert(automationFlows)
+      .values({ id: 1, name: "Alur percakapan anonim" })
+      .returning();
+  }
+
+  let stages = await db
+    .select()
+    .from(automationFlowStages)
+    .where(eq(automationFlowStages.flowId, flow.id))
+    .orderBy(asc(automationFlowStages.position));
+
+  if (stages.length === 0) {
+    await db.insert(automationFlowStages).values({
+      flowId: flow.id,
+      position: 1,
+      message: "co",
+      waitForResponse: true,
+      timeoutSeconds: 30,
+    });
+    stages = await db
+      .select()
+      .from(automationFlowStages)
+      .where(eq(automationFlowStages.flowId, flow.id))
+      .orderBy(asc(automationFlowStages.position));
+  }
+
+  return {
+    id: flow.id,
+    name: flow.name,
+    stages: stages.map((stage) => ({
+      position: stage.position,
+      message: stage.message,
+      waitForResponse: stage.waitForResponse,
+      timeoutSeconds: stage.timeoutSeconds,
+    })),
+    updatedAt: flow.updatedAt.toISOString(),
+  };
+}
+
+async function finishFlow(): Promise<void> {
+  clearFlowStageTimer();
+  waitingForFlowResponse = false;
+  state.running = false;
+  state.phase = "completed";
+  state.currentDialog = "Alur selesai";
+  state.successfulCompletions += 1;
+  await recordActivity(
+    "Alur selesai",
+    "Semua tahap dalam template sudah dijalankan.",
+    "success",
+  );
+}
+
+async function advanceFlow(): Promise<void> {
+  flowStageIndex += 1;
+  if (flowStageIndex >= activeFlowStages.length) {
+    await finishFlow();
+    return;
+  }
+
+  const stage = activeFlowStages[flowStageIndex];
+  state.phase = "partner_found";
+  state.currentDialog = `Tahap ${stage.position} dari ${activeFlowStages.length}`;
+  await sendToTarget(
+    stage.message,
+    `Mengirim tahap ${stage.position} dari ${activeFlowStages.length}.`,
+  );
+
+  if (stage.waitForResponse) {
+    waitingForFlowResponse = true;
+    state.phase = "waiting_for_reply";
+    clearFlowStageTimer();
+    flowStageTimer = setTimeout(() => {
+      void (async () => {
+        if (!state.running || !waitingForFlowResponse) {
+          return;
+        }
+        waitingForFlowResponse = false;
+        await recordActivity(
+          "Batas waktu tahap tercapai",
+          `Tidak ada balasan dalam ${stage.timeoutSeconds} detik. Lanjut ke tahap berikutnya.`,
+          "system",
+        );
+        await advanceFlow();
+      })().catch((error) => {
+        logger.error({ err: error }, "Automation stage timeout failed");
+      });
+    }, stage.timeoutSeconds * 1000);
+  } else {
+    await advanceFlow();
+  }
+}
+
+async function startSavedFlow(): Promise<void> {
+  const flow = await readSavedFlow();
+  activeFlowStages = flow.stages;
+  flowStageIndex = -1;
+  waitingForFlowResponse = false;
+  clearFlowStageTimer();
+  await advanceFlow();
 }
 
 async function recordActivity(
@@ -167,6 +303,8 @@ async function handleIncomingMessage(event: NewMessageEvent): Promise<void> {
   }
 
   if (text.toLowerCase() === "ce") {
+    clearFlowStageTimer();
+    waitingForFlowResponse = false;
     state.running = false;
     state.phase = "completed";
     state.currentDialog = "Partner membalas ce";
@@ -182,9 +320,20 @@ async function handleIncomingMessage(event: NewMessageEvent): Promise<void> {
   if (text.includes(PARTNER_FOUND_MARKER)) {
     state.phase = "partner_found";
     state.currentDialog = "Partner ditemukan";
-    await sendToTarget("co", "Partner ditemukan — mengirim co");
-    state.phase = "waiting_for_reply";
     state.totalAutomated += 1;
+    await startSavedFlow();
+    return;
+  }
+
+  if (waitingForFlowResponse) {
+    clearFlowStageTimer();
+    waitingForFlowResponse = false;
+    await recordActivity(
+      "Respons diterima",
+      "Partner membalas. Lanjut ke tahap berikutnya.",
+      "system",
+    );
+    await advanceFlow();
   }
 }
 
@@ -386,6 +535,10 @@ export async function verifyLoginCode(
 export async function logoutTelegram() {
   state.running = false;
   state.phase = "idle";
+  clearFlowStageTimer();
+  waitingForFlowResponse = false;
+  activeFlowStages = [];
+  flowStageIndex = -1;
   targetChatId = null;
   messageHandlerAttached = false;
   if (pendingLogin) {
@@ -446,12 +599,66 @@ export async function stopAutomation() {
   state.running = false;
   state.phase = "idle";
   state.currentDialog = null;
+  clearFlowStageTimer();
+  waitingForFlowResponse = false;
   await recordActivity(
     "Otomatisasi dijeda",
     "Tidak ada pesan otomatis yang akan dikirim sampai dimulai lagi.",
     "system",
   );
   return getAutomationStatus();
+}
+
+export async function getAutomationFlow() {
+  return readSavedFlow();
+}
+
+export async function saveAutomationFlow(
+  name: string,
+  stages: AutomationFlowStage[],
+) {
+  const normalizedStages = stages.map((stage, index) => ({
+    position: index + 1,
+    message: stage.message.trim(),
+    waitForResponse: stage.waitForResponse,
+    timeoutSeconds: Math.round(stage.timeoutSeconds),
+  }));
+
+  await db.transaction(async (tx) => {
+    await tx
+      .insert(automationFlows)
+      .values({ id: 1, name: name.trim() })
+      .onConflictDoUpdate({
+        target: automationFlows.id,
+        set: {
+          name: name.trim(),
+          updatedAt: new Date(),
+        },
+      });
+    await tx
+      .delete(automationFlowStages)
+      .where(eq(automationFlowStages.flowId, 1));
+    await tx.insert(automationFlowStages).values(
+      normalizedStages.map((stage) => ({
+        flowId: 1,
+        ...stage,
+      })),
+    );
+  });
+
+  if (state.running) {
+    state.running = false;
+    state.phase = "idle";
+    state.currentDialog = null;
+    clearFlowStageTimer();
+    waitingForFlowResponse = false;
+    await recordActivity(
+      "Template diperbarui",
+      "Otomatisasi dijeda. Mulai ulang agar template baru digunakan.",
+      "system",
+    );
+  }
+  return readSavedFlow();
 }
 
 export async function getAutomationActivity(limit: number) {
